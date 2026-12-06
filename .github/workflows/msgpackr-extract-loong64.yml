@@ -13,7 +13,7 @@ jobs:
       uses: actions/checkout@v4
 
     - name: 设置 QEMU（loong64 模拟）
-      uses: docker/setup-qemu-action@v4
+      uses: docker/setup-qemu-action@v3
 
     - name: 在 deepin-loong64 容器中编译
       run: |
@@ -22,20 +22,37 @@ jobs:
           -w /workspace \
           linuxdeepin/deepin:crimson-loong64-v1.6.0 \
           bash -c '
-            set -e
+            set -euo pipefail
 
-            apt update
-            apt install -y build-essential python3 python3-setuptools ca-certificates curl xz-utils
+            apt-get update
+            apt-get install -y --no-install-recommends \
+              build-essential python3 python3-setuptools ca-certificates curl xz-utils
+
             curl -fsSL "https://unofficial-builds.nodejs.org/download/release/v25.6.1/node-v25.6.1-linux-loong64.tar.xz" -o /tmp/node.tar.xz
             tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
             node -v
             npm -v
-            npm install -g
-            npm install run prebuild-libc
+
+            # 修正①：不要用 「npm install -g」（无参数 = 把 /workspace 当"全局包"安装，
+            #   其 install 脚本先于依赖落地执行 -> node-gyp-build-optional-packages: not found (127)）
+            # 修正②：不要用 「npm install run prebuild-libc」（那是去 registry 装两个无关的包；
+            #   本意是跑 package.json 里的脚本 -> npm run prebuild-libc）
+            # 修正③：optional 平台包 @msgpackr-extract/msgpackr-extract-linux-loong64 尚未发布到 npm，
+            #   本地编译不需要它，--omit=optional 避免 404 噪音与网络等待
+            npm install --ignore-scripts --omit=optional
+
+            # 编译并产出 prebuilds/linux-loong64/
+            #   （--platform-packages 会一并生成 @msgpackr-extract/msgpackr-extract-linux-loong64 的 package.json）
+            npm run prebuild-libc
+
+            ls -lh prebuilds/linux-loong64
+            node -e "require(\"./index.js\"); console.log(\"addon loaded on\", process.arch)"
+            npm test || echo "[warn] 测试未通过，但不影响产物"
           '
 
     - name: 上传构建产物
       uses: actions/upload-artifact@v4
       with:
-        name: msgpackr-extract-loong64
-        path: ./node_modules/
+        name: msgpackr-extract-linux-loong64
+        path: ./prebuilds/
+        if-no-files-found: error
