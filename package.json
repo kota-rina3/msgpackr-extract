@@ -40,6 +40,7 @@
     "@msgpackr-extract/msgpackr-extract-linux-arm": "3.0.4",
     "@msgpackr-extract/msgpackr-extract-linux-arm64": "3.0.4",
     "@msgpackr-extract/msgpackr-extract-linux-x64": "3.0.4",
+    "@msgpackr-extract/msgpackr-extract-linux-loong64": "3.0.4",
     "@msgpackr-extract/msgpackr-extract-win32-x64": "3.0.4"
   },
   "devDependencies": {
